@@ -1,0 +1,25 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment & secrets
+.env
+
+# Data files (too large for git)
+*.graphml
+*.gpkg
+*.osm.pbf
+*.db
+cache/
+
+# Generated images
+*.png
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code
+.claude/

@@ -1,0 +1,14 @@
+services:
+  pgrouting:
+    image: pgrouting/pgrouting:16-3.5-3.7
+    environment:
+      POSTGRES_USER: tizu_admin
+      POSTGRES_PASSWORD: secret_password
+      POSTGRES_DB: hcmc_routing
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

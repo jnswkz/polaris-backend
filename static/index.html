@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TizuHCMC — Smart Router</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; }
+    #map { width: 100vw; height: 100vh; }
+
+    /* ── Control Panel ── */
+    #panel {
+      position: absolute; top: 12px; right: 12px; z-index: 1000;
+      width: 360px; background: #1a1a2e; color: #eee;
+      border-radius: 12px; padding: 20px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.5);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    #panel h2 { font-size: 16px; color: #00d4ff; margin: 0; }
+    #panel .hint { font-size: 12px; color: #888; line-height: 1.4; }
+    #status {
+      background: #16213e; border-radius: 6px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #status .hint {
+      font-size: 11px; color: #888; line-height: 1.4;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    #btn {
+      padding: 10px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 14px; font-weight: 600; color: #fff;
+      background: linear-gradient(135deg, #e94560, #ff00ff);
+      transition: opacity .2s;
+    }
+    #btn:hover { opacity: .85; }
+    #btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Markers display ── */
+    #markers {
+      display: flex; gap: 8px; font-size: 12px;
+    }
+    #markers .tag {
+      padding: 3px 8px; border-radius: 4px; font-weight: 600;
+    }
+    .tag-origin { background: #22c55e33; color: #22c55e; border: 1px solid #22c55e; }
+    .tag-dest   { background: #ef444433; color: #ef4444; border: 1px solid #ef4444; }
+    .tag-empty  { background: #33333366; color: #666; border: 1px solid #444; }
+    #btnReset {
+      padding: 2px 7px; border: 1px solid #555; border-radius: 4px;
+      background: transparent; color: #888; cursor: pointer; font-size: 13px;
+      margin-left: auto;
+    }
+    #btnReset:hover { color: #e94560; border-color: #e94560; }
+
+    /* ── Results ── */
+    #results {
+      font-size: 12px; line-height: 1.6;
+      border-top: 1px solid #333; padding-top: 10px;
+      display: none;
+    }
+    #results .label { color: #888; }
+    #results .val   { color: #00d4ff; font-weight: 600; }
+    #results .val-smart { color: #ff00ff; font-weight: 600; }
+
+    .legend {
+      display: flex; gap: 12px; font-size: 11px; color: #888;
+    }
+    .legend span::before {
+      content: ''; display: inline-block; width: 18px; height: 3px;
+      margin-right: 4px; vertical-align: middle; border-radius: 2px;
+    }
+    .leg-base::before { background: cyan; }
+    .leg-smart::before { background: #ff00ff; height: 4px; }
+
+    #spinner {
+      display: none; text-align: center; padding: 8px; color: #888;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="panel">
+    <h2>TizuHCMC Smart Router</h2>
+    <p class="hint">Click on the map to set <strong>Origin</strong> (green), then <strong>Destination</strong> (red).</p>
+
+    <div id="markers">
+      <span class="tag tag-empty" id="tagOrigin">Origin: --</span>
+      <span class="tag tag-empty" id="tagDest">Dest: --</span>
+      <button id="btnReset" title="Reset pins">&#x2715;</button>
+    </div>
+
+    <div id="status">
+      <div style="display:flex; align-items:center; gap:6px">
+        <span id="statusDot" style="width:8px; height:8px; border-radius:50%; background:#22c55e; display:inline-block; animation:pulse 2s infinite"></span>
+        <span style="font-size:12px; font-weight:600; color:#22c55e">System Active</span>
+        <span id="statusTime" style="font-size:11px; color:#666; margin-left:auto">--</span>
+      </div>
+      <div id="statusContext" class="hint">Loading...</div>
+      <div id="statusPenalties" style="font-size:11px; color:#aaa">--</div>
+      <div id="statusAvoid" style="display:none; font-size:11px; color:#e94560">--</div>
+    </div>
+
+    <button id="btn" disabled>Find Smart Route</button>
+
+    <div id="spinner">Computing smart route ...</div>
+
+    <div id="results">
+      <div class="legend">
+        <span class="leg-base">Baseline (shortest)</span>
+        <span class="leg-smart">Smart route (AI)</span>
+      </div>
+      <div style="margin-top:6px">
+        <span class="label">Baseline:</span>
+        <span class="val" id="rBase">--</span>
+      </div>
+      <div>
+        <span class="label">Smart route:</span>
+        <span class="val-smart" id="rSmart">--</span>
+      </div>
+      <div>
+        <span class="label">Detour delta:</span>
+        <span id="rDelta">--</span>
+      </div>
+      <div>
+        <span class="label">Penalties:</span>
+        <span id="rPenalties" style="color:#aaa">--</span>
+      </div>
+      <div id="rAvoidWrap" style="display:none">
+        <span class="label">Avoided:</span>
+        <span id="rAvoid" style="color:#e94560; font-weight:600">--</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ── Map setup ──
+    const CENTER = [10.7769, 106.7009];
+
+    const map = L.map('map').setView(CENTER, 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    // ── State ──
+    let originMarker = null;
+    let destMarker = null;
+    let originLL = null;
+    let destLL = null;
+    let baselineLayer = null;
+    let smartLayer = null;
+    let poiLayer = null;
+    let clickCount = 0;
+
+    const btn = document.getElementById('btn');
+    const tagOrigin = document.getElementById('tagOrigin');
+    const tagDest = document.getElementById('tagDest');
+    const results = document.getElementById('results');
+    const spinner = document.getElementById('spinner');
+
+    const greenIcon = L.icon({
+      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+      iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+    });
+    const redIcon = L.icon({
+      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+      iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+    });
+
+    function clearRoutes() {
+      if (baselineLayer) { map.removeLayer(baselineLayer); baselineLayer = null; }
+      if (smartLayer)    { map.removeLayer(smartLayer);    smartLayer = null; }
+      if (poiLayer)      { map.removeLayer(poiLayer);      poiLayer = null; }
+      results.style.display = 'none';
+    }
+
+    function resetAll() {
+      if (originMarker) { map.removeLayer(originMarker); originMarker = null; }
+      if (destMarker)   { map.removeLayer(destMarker);   destMarker = null; }
+      originLL = null; destLL = null; clickCount = 0;
+      tagOrigin.textContent = 'Origin: --';
+      tagOrigin.className = 'tag tag-empty';
+      tagDest.textContent = 'Dest: --';
+      tagDest.className = 'tag tag-empty';
+      btn.disabled = true;
+      clearRoutes();
+    }
+
+    // ── Map click handler ──
+    map.on('click', function(e) {
+      const { lat, lng } = e.latlng;
+
+      if (clickCount === 0) {
+        originLL = { lat, lon: lng };
+        originMarker = L.marker([lat, lng], { icon: greenIcon })
+          .addTo(map).bindPopup('Origin').openPopup();
+        tagOrigin.textContent = `Origin: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        tagOrigin.className = 'tag tag-origin';
+        clickCount = 1;
+      } else if (clickCount === 1) {
+        destLL = { lat, lon: lng };
+        destMarker = L.marker([lat, lng], { icon: redIcon })
+          .addTo(map).bindPopup('Destination').openPopup();
+        tagDest.textContent = `Dest: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        tagDest.className = 'tag tag-dest';
+        btn.disabled = false;
+        clickCount = 2;
+      }
+      // After 2 clicks, ignore further clicks — use Reset to start over
+    });
+
+    // ── Reset button ──
+    document.getElementById('btnReset').addEventListener('click', () => {
+      resetAll();
+    });
+
+    // ── Status dashboard ──
+    async function loadStatus() {
+      try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const s = await res.json();
+        document.getElementById('statusTime').textContent = s.timestamp || '--';
+        document.getElementById('statusContext').textContent = s.context_log || 'No data yet';
+        const p = s.penalties || {};
+        document.getElementById('statusPenalties').textContent =
+          `Edu: ${p.Education || 0} | Res: ${p.Residential || 0} | Mkt: ${p.Market || 0}`;
+        const avoidEl = document.getElementById('statusAvoid');
+        if (s.avoid_roads && s.avoid_roads.length > 0) {
+          avoidEl.textContent = 'Avoiding: ' + s.avoid_roads.join(', ');
+          avoidEl.style.display = 'block';
+        } else {
+          avoidEl.style.display = 'none';
+        }
+      } catch (e) { /* silent */ }
+    }
+    loadStatus();
+    setInterval(loadStatus, 60000);
+
+    // ── Route request ──
+    btn.addEventListener('click', async () => {
+      if (!originLL || !destLL) return;
+
+      btn.disabled = true;
+      spinner.style.display = 'block';
+      results.style.display = 'none';
+      clearRoutes();
+
+      const body = {
+        origin: originLL,
+        destination: destLL
+      };
+
+      try {
+        const res = await fetch('/api/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          alert('Error: ' + (err.detail || res.statusText));
+          return;
+        }
+
+        const data = await res.json();
+
+        // Draw baseline (cyan, thin, behind)
+        const baseLatlngs = data.baseline.coords.map(c => [c[1], c[0]]);
+        baselineLayer = L.polyline(baseLatlngs, {
+          color: 'cyan', weight: 3, opacity: 0.6
+        }).addTo(map);
+
+        // Draw smart route (magenta, bold, on top)
+        const smartLatlngs = data.smart_route.coords.map(c => [c[1], c[0]]);
+        smartLayer = L.polyline(smartLatlngs, {
+          color: '#ff00ff', weight: 5, opacity: 0.9
+        }).addTo(map);
+
+        // Draw POI epicenters
+        const epiColors = { Education: '#e94560', Residential: '#0ea5e9', Market: '#f5e642' };
+        const epiLabels = { Education: 'Edu', Residential: 'Res', Market: 'Mkt' };
+        poiLayer = L.layerGroup();
+        for (const [cat, pts] of Object.entries(data.epicenters || {})) {
+          const color = epiColors[cat] || '#888';
+          const label = epiLabels[cat] || cat;
+          const penalty = data.penalties[cat] || 0;
+          for (const pt of pts) {
+            L.circleMarker([pt[1], pt[0]], {
+              radius: 6, color: color, fillColor: color,
+              fillOpacity: 0.7, weight: 1.5
+            }).bindTooltip(`${label} (+${penalty})`, { direction: 'top', offset: [0, -6] })
+             .addTo(poiLayer);
+          }
+        }
+        poiLayer.addTo(map);
+
+        // Fit map to show both routes
+        const group = L.featureGroup([baselineLayer, smartLayer]);
+        map.fitBounds(group.getBounds().pad(0.1));
+
+        // Show results
+        const baseDist = data.baseline.distance_m;
+        const smartDist = data.smart_route.distance_m;
+        const delta = smartDist - baseDist;
+        const pct = baseDist > 0 ? ((delta / baseDist) * 100).toFixed(1) : 0;
+
+        document.getElementById('rBase').textContent = `${baseDist.toFixed(0)}m`;
+        document.getElementById('rSmart').textContent = `${smartDist.toFixed(0)}m`;
+        document.getElementById('rDelta').textContent = data.rerouted
+          ? `+${delta.toFixed(0)}m (${pct}%) — rerouted`
+          : `Same route (shortest is already optimal)`;
+        document.getElementById('rDelta').style.color = data.rerouted ? '#ff9a3c' : '#22c55e';
+
+        const p = data.penalties;
+        document.getElementById('rPenalties').textContent =
+          `Edu: ${p.Education} | Res: ${p.Residential} | Mkt: ${p.Market}`;
+
+        const avoidWrap = document.getElementById('rAvoidWrap');
+        if (data.avoid_roads && data.avoid_roads.length > 0) {
+          document.getElementById('rAvoid').textContent = data.avoid_roads.join(', ');
+          avoidWrap.style.display = 'block';
+        } else {
+          avoidWrap.style.display = 'none';
+        }
+
+        results.style.display = 'block';
+
+        // Update status dashboard from route response
+        if (data.context_log) {
+          document.getElementById('statusContext').textContent = data.context_log;
+        }
+        if (data.last_updated) {
+          document.getElementById('statusTime').textContent = data.last_updated;
+        }
+
+      } catch (e) {
+        alert('Network error: ' + e.message);
+      } finally {
+        spinner.style.display = 'none';
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
