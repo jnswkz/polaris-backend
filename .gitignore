@@ -11,8 +11,10 @@ __pycache__/
 *.graphml
 *.gpkg
 *.osm.pbf
+*.osm
 *.db
 cache/
+=2.0.0
 
 # Generated images
 *.png
@@ -20,6 +22,9 @@ cache/
 # IDE
 .vscode/
 .idea/
+tests/
+docs/
+static/
 
 # Claude Code
 .claude/

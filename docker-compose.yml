@@ -1,5 +1,5 @@
 services:
-  pgrouting:
+  db:
     image: pgrouting/pgrouting:16-3.5-3.7
     environment:
       POSTGRES_USER: tizu_admin
@@ -9,6 +9,30 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tizu_admin -d hcmc_routing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  import:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.import
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGUSER: tizu_admin
+      PGPASSWORD: secret_password
+      PGDATABASE: hcmc_routing
+    volumes:
+      - ./scripts:/scripts
+      - osm_cache:/data
 
 volumes:
   pgdata:
+  osm_cache:

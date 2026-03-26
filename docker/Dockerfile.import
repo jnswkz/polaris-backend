@@ -1,0 +1,15 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    osm2pgrouting \
+    osmium-tool \
+    wget \
+    ca-certificates \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /data
+
+ENTRYPOINT ["bash", "/scripts/import_osm.sh"]

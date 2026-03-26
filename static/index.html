@@ -13,20 +13,17 @@
     /* ── Control Panel ── */
     #panel {
       position: absolute; top: 12px; right: 12px; z-index: 1000;
-      width: 360px; background: #1a1a2e; color: #eee;
+      width: 370px; background: #1a1a2e; color: #eee;
       border-radius: 12px; padding: 20px;
       box-shadow: 0 4px 24px rgba(0,0,0,.5);
       display: flex; flex-direction: column; gap: 12px;
+      max-height: calc(100vh - 24px); overflow-y: auto;
     }
     #panel h2 { font-size: 16px; color: #00d4ff; margin: 0; }
     #panel .hint { font-size: 12px; color: #888; line-height: 1.4; }
     #status {
       background: #16213e; border-radius: 6px; padding: 10px;
       display: flex; flex-direction: column; gap: 6px;
-    }
-    #status .hint {
-      font-size: 11px; color: #888; line-height: 1.4;
-      white-space: pre-wrap; word-break: break-word;
     }
     #btn {
       padding: 10px; border: none; border-radius: 6px; cursor: pointer;
@@ -37,13 +34,8 @@
     #btn:hover { opacity: .85; }
     #btn:disabled { opacity: .4; cursor: not-allowed; }
 
-    /* ── Markers display ── */
-    #markers {
-      display: flex; gap: 8px; font-size: 12px;
-    }
-    #markers .tag {
-      padding: 3px 8px; border-radius: 4px; font-weight: 600;
-    }
+    #markers { display: flex; gap: 8px; font-size: 12px; }
+    #markers .tag { padding: 3px 8px; border-radius: 4px; font-weight: 600; }
     .tag-origin { background: #22c55e33; color: #22c55e; border: 1px solid #22c55e; }
     .tag-dest   { background: #ef444433; color: #ef4444; border: 1px solid #ef4444; }
     .tag-empty  { background: #33333366; color: #666; border: 1px solid #444; }
@@ -53,6 +45,28 @@
       margin-left: auto;
     }
     #btnReset:hover { color: #e94560; border-color: #e94560; }
+
+    /* ── Weather badge ── */
+    .weather-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600;
+    }
+    .weather-clear  { background: #22c55e22; color: #22c55e; border: 1px solid #22c55e44; }
+    .weather-clouds { background: #64748b22; color: #94a3b8; border: 1px solid #64748b44; }
+    .weather-rain   { background: #3b82f622; color: #60a5fa; border: 1px solid #3b82f644; }
+    .weather-storm  { background: #ef444422; color: #f87171; border: 1px solid #ef444444; }
+
+    /* ── Zone grid ── */
+    #zoneGrid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      font-size: 10px;
+    }
+    .zone-chip {
+      padding: 3px 6px; border-radius: 4px; text-align: center;
+      background: #16213e; border: 1px solid #333;
+    }
+    .zone-chip .zname { color: #888; }
+    .zone-chip .zmult { font-weight: 700; }
 
     /* ── Results ── */
     #results {
@@ -64,9 +78,7 @@
     #results .val   { color: #00d4ff; font-weight: 600; }
     #results .val-smart { color: #ff00ff; font-weight: 600; }
 
-    .legend {
-      display: flex; gap: 12px; font-size: 11px; color: #888;
-    }
+    .legend { display: flex; gap: 12px; font-size: 11px; color: #888; }
     .legend span::before {
       content: ''; display: inline-block; width: 18px; height: 3px;
       margin-right: 4px; vertical-align: middle; border-radius: 2px;
@@ -74,13 +86,8 @@
     .leg-base::before { background: cyan; }
     .leg-smart::before { background: #ff00ff; height: 4px; }
 
-    #spinner {
-      display: none; text-align: center; padding: 8px; color: #888;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
+    #spinner { display: none; text-align: center; padding: 8px; color: #888; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
   </style>
 </head>
 <body>
@@ -98,23 +105,22 @@
 
     <div id="status">
       <div style="display:flex; align-items:center; gap:6px">
-        <span id="statusDot" style="width:8px; height:8px; border-radius:50%; background:#22c55e; display:inline-block; animation:pulse 2s infinite"></span>
-        <span style="font-size:12px; font-weight:600; color:#22c55e">System Active</span>
-        <span id="statusTime" style="font-size:11px; color:#666; margin-left:auto">--</span>
+        <span id="statusDot" style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;animation:pulse 2s infinite"></span>
+        <span style="font-size:12px;font-weight:600;color:#22c55e">System Active</span>
+        <span id="statusTime" style="font-size:11px;color:#666;margin-left:auto">--</span>
       </div>
-      <div id="statusContext" class="hint">Loading...</div>
-      <div id="statusPenalties" style="font-size:11px; color:#aaa">--</div>
-      <div id="statusAvoid" style="display:none; font-size:11px; color:#e94560">--</div>
+      <div id="weatherBadge" class="weather-badge weather-clear">Loading...</div>
+      <div id="statusMultiplier" style="font-size:11px;color:#aaa">--</div>
+      <div id="zoneGrid"></div>
     </div>
 
     <button id="btn" disabled>Find Smart Route</button>
-
     <div id="spinner">Computing smart route ...</div>
 
     <div id="results">
       <div class="legend">
         <span class="leg-base">Baseline (shortest)</span>
-        <span class="leg-smart">Smart route (AI)</span>
+        <span class="leg-smart">Smart route (weather-aware)</span>
       </div>
       <div style="margin-top:6px">
         <span class="label">Baseline:</span>
@@ -129,35 +135,25 @@
         <span id="rDelta">--</span>
       </div>
       <div>
-        <span class="label">Penalties:</span>
-        <span id="rPenalties" style="color:#aaa">--</span>
-      </div>
-      <div id="rAvoidWrap" style="display:none">
-        <span class="label">Avoided:</span>
-        <span id="rAvoid" style="color:#e94560; font-weight:600">--</span>
+        <span class="label">Weather:</span>
+        <span id="rWeather" style="color:#aaa">--</span>
       </div>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // ── Map setup ──
     const CENTER = [10.7769, 106.7009];
-
-    const map = L.map('map').setView(CENTER, 12);
+    const map = L.map('map').setView(CENTER, 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
+      maxZoom: 19, attribution: '&copy; OpenStreetMap'
     }).addTo(map);
 
     // ── State ──
-    let originMarker = null;
-    let destMarker = null;
-    let originLL = null;
-    let destLL = null;
-    let baselineLayer = null;
-    let smartLayer = null;
-    let poiLayer = null;
+    let originMarker = null, destMarker = null;
+    let originLL = null, destLL = null;
+    let baselineLayer = null, smartLayer = null, poiLayer = null;
+    let weatherZoneLayer = null;
     let clickCount = 0;
 
     const btn = document.getElementById('btn');
@@ -169,18 +165,19 @@
     const greenIcon = L.icon({
       iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
       shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+      iconSize: [25,41], iconAnchor: [12,41], popupAnchor: [1,-34], shadowSize: [41,41]
     });
     const redIcon = L.icon({
       iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
       shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+      iconSize: [25,41], iconAnchor: [12,41], popupAnchor: [1,-34], shadowSize: [41,41]
     });
 
     function clearRoutes() {
       if (baselineLayer) { map.removeLayer(baselineLayer); baselineLayer = null; }
       if (smartLayer)    { map.removeLayer(smartLayer);    smartLayer = null; }
       if (poiLayer)      { map.removeLayer(poiLayer);      poiLayer = null; }
+      if (weatherZoneLayer) { map.removeLayer(weatherZoneLayer); weatherZoneLayer = null; }
       results.style.display = 'none';
     }
 
@@ -188,129 +185,184 @@
       if (originMarker) { map.removeLayer(originMarker); originMarker = null; }
       if (destMarker)   { map.removeLayer(destMarker);   destMarker = null; }
       originLL = null; destLL = null; clickCount = 0;
-      tagOrigin.textContent = 'Origin: --';
-      tagOrigin.className = 'tag tag-empty';
-      tagDest.textContent = 'Dest: --';
-      tagDest.className = 'tag tag-empty';
+      tagOrigin.textContent = 'Origin: --'; tagOrigin.className = 'tag tag-empty';
+      tagDest.textContent = 'Dest: --';     tagDest.className = 'tag tag-empty';
       btn.disabled = true;
       clearRoutes();
     }
 
-    // ── Map click handler ──
     map.on('click', function(e) {
       const { lat, lng } = e.latlng;
-
       if (clickCount === 0) {
         originLL = { lat, lon: lng };
-        originMarker = L.marker([lat, lng], { icon: greenIcon })
-          .addTo(map).bindPopup('Origin').openPopup();
+        originMarker = L.marker([lat, lng], { icon: greenIcon }).addTo(map).bindPopup('Origin').openPopup();
         tagOrigin.textContent = `Origin: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
         tagOrigin.className = 'tag tag-origin';
         clickCount = 1;
       } else if (clickCount === 1) {
         destLL = { lat, lon: lng };
-        destMarker = L.marker([lat, lng], { icon: redIcon })
-          .addTo(map).bindPopup('Destination').openPopup();
+        destMarker = L.marker([lat, lng], { icon: redIcon }).addTo(map).bindPopup('Destination').openPopup();
         tagDest.textContent = `Dest: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
         tagDest.className = 'tag tag-dest';
         btn.disabled = false;
         clickCount = 2;
       }
-      // After 2 clicks, ignore further clicks — use Reset to start over
     });
 
-    // ── Reset button ──
-    document.getElementById('btnReset').addEventListener('click', () => {
-      resetAll();
-    });
+    document.getElementById('btnReset').addEventListener('click', resetAll);
 
-    // ── Status dashboard ──
+    // ── Weather helpers ──
+    const WEATHER_ICONS = {
+      'Clear':'\u2600\uFE0F','Clouds':'\u2601\uFE0F','Rain':'\uD83C\uDF27\uFE0F',
+      'Drizzle':'\uD83C\uDF26\uFE0F','Thunderstorm':'\u26C8\uFE0F','Snow':'\u2744\uFE0F'
+    };
+    const WEATHER_VN = {
+      'Clear':'Tr\u1EDDi N\u1EAFng','Clouds':'Nhi\u1EC1u M\u00E2y','Rain':'\u0110ang M\u01B0a',
+      'Drizzle':'M\u01B0a Ph\u00F9n','Thunderstorm':'D\u00F4ng B\u00E3o','Snow':'Tuy\u1EBFt'
+    };
+
+    function getWeatherClass(main) {
+      if (main === 'Rain' || main === 'Drizzle') return 'weather-rain';
+      if (main === 'Thunderstorm') return 'weather-storm';
+      if (main === 'Clouds') return 'weather-clouds';
+      return 'weather-clear';
+    }
+
+    function getZoneColor(main) {
+      if (main === 'Rain' || main === 'Drizzle') return '#3b82f6';
+      if (main === 'Thunderstorm') return '#ef4444';
+      if (main === 'Clouds') return '#64748b';
+      return '#22c55e';
+    }
+
+    function getZoneMultColor(mult) {
+      if (mult >= 2.0) return '#ef4444';
+      if (mult >= 1.5) return '#f59e0b';
+      return '#22c55e';
+    }
+
+    function updateWeatherUI(main, desc, multiplier, lastUpdate) {
+      const badge = document.getElementById('weatherBadge');
+      const icon = WEATHER_ICONS[main] || '\uD83C\uDF24\uFE0F';
+      const vnName = WEATHER_VN[main] || main;
+      badge.textContent = `${icon} ${vnName} \u2014 ${desc}`;
+      badge.className = `weather-badge ${getWeatherClass(main)}`;
+      document.getElementById('statusMultiplier').textContent =
+        `H\u1EC7 s\u1ED1 TB: x${multiplier.toFixed(1)} (${12} v\u00F9ng)`;
+      if (lastUpdate) {
+        const d = new Date(lastUpdate);
+        document.getElementById('statusTime').textContent =
+          d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      }
+    }
+
+    function updateZoneGrid(zones) {
+      const grid = document.getElementById('zoneGrid');
+      if (!zones || zones.length === 0) { grid.innerHTML = ''; return; }
+      grid.innerHTML = zones.map(z => {
+        const icon = WEATHER_ICONS[z.weather_main] || '';
+        const color = getZoneMultColor(z.multiplier);
+        return `<div class="zone-chip">
+          <span class="zname">${z.zone_name}</span>
+          <span class="zmult" style="color:${color}"> ${icon} x${z.multiplier.toFixed(1)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // ── Status polling ──
     async function loadStatus() {
       try {
         const res = await fetch('/api/status');
         if (!res.ok) return;
         const s = await res.json();
-        document.getElementById('statusTime').textContent = s.timestamp || '--';
-        document.getElementById('statusContext').textContent = s.context_log || 'No data yet';
-        const p = s.penalties || {};
-        document.getElementById('statusPenalties').textContent =
-          `Edu: ${p.Education || 0} | Res: ${p.Residential || 0} | Mkt: ${p.Market || 0}`;
-        const avoidEl = document.getElementById('statusAvoid');
-        if (s.avoid_roads && s.avoid_roads.length > 0) {
-          avoidEl.textContent = 'Avoiding: ' + s.avoid_roads.join(', ');
-          avoidEl.style.display = 'block';
-        } else {
-          avoidEl.style.display = 'none';
-        }
+        updateWeatherUI(
+          s.weather_main || 'Clear', s.weather_desc || '',
+          s.traffic_multiplier || 1.0, s.last_update
+        );
+        updateZoneGrid(s.zones || []);
       } catch (e) { /* silent */ }
     }
     loadStatus();
     setInterval(loadStatus, 60000);
 
+    // ── Draw weather zone polygons ──
+    function drawWeatherZones(zones) {
+      if (weatherZoneLayer) { map.removeLayer(weatherZoneLayer); }
+      weatherZoneLayer = L.layerGroup();
+      for (const z of zones) {
+        if (!z.coords || z.coords.length < 3) continue;
+        const latlngs = z.coords.map(c => [c[1], c[0]]);
+        const color = getZoneColor(z.weather_main);
+        L.polygon(latlngs, {
+          color: color, weight: 1.5, opacity: 0.6,
+          fillColor: color, fillOpacity: 0.10
+        }).bindTooltip(
+          `${z.zone_name}: ${WEATHER_VN[z.weather_main] || z.weather_main} (x${z.multiplier.toFixed(1)})`,
+          { sticky: true }
+        ).addTo(weatherZoneLayer);
+      }
+      weatherZoneLayer.addTo(map);
+    }
+
     // ── Route request ──
     btn.addEventListener('click', async () => {
       if (!originLL || !destLL) return;
-
       btn.disabled = true;
       spinner.style.display = 'block';
       results.style.display = 'none';
       clearRoutes();
 
-      const body = {
-        origin: originLL,
-        destination: destLL
-      };
-
       try {
         const res = await fetch('/api/route', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
+          body: JSON.stringify({ origin: originLL, destination: destLL })
         });
-
         if (!res.ok) {
           const err = await res.json();
           alert('Error: ' + (err.detail || res.statusText));
           return;
         }
-
         const data = await res.json();
 
-        // Draw baseline (cyan, thin, behind)
+        // Weather zone overlays (drawn first, behind everything)
+        if (data.weather_zones && data.weather_zones.length > 0) {
+          drawWeatherZones(data.weather_zones);
+        }
+
+        // Baseline route (cyan)
         const baseLatlngs = data.baseline.coords.map(c => [c[1], c[0]]);
         baselineLayer = L.polyline(baseLatlngs, {
           color: 'cyan', weight: 3, opacity: 0.6
         }).addTo(map);
 
-        // Draw smart route (magenta, bold, on top)
+        // Smart route (magenta)
         const smartLatlngs = data.smart_route.coords.map(c => [c[1], c[0]]);
         smartLayer = L.polyline(smartLatlngs, {
           color: '#ff00ff', weight: 5, opacity: 0.9
         }).addTo(map);
 
-        // Draw POI epicenters
+        // POI epicenters
         const epiColors = { Education: '#e94560', Residential: '#0ea5e9', Market: '#f5e642' };
         const epiLabels = { Education: 'Edu', Residential: 'Res', Market: 'Mkt' };
         poiLayer = L.layerGroup();
         for (const [cat, pts] of Object.entries(data.epicenters || {})) {
           const color = epiColors[cat] || '#888';
           const label = epiLabels[cat] || cat;
-          const penalty = data.penalties[cat] || 0;
           for (const pt of pts) {
             L.circleMarker([pt[1], pt[0]], {
-              radius: 6, color: color, fillColor: color,
-              fillOpacity: 0.7, weight: 1.5
-            }).bindTooltip(`${label} (+${penalty})`, { direction: 'top', offset: [0, -6] })
+              radius: 5, color: color, fillColor: color, fillOpacity: 0.7, weight: 1
+            }).bindTooltip(label, { direction: 'top', offset: [0, -4] })
              .addTo(poiLayer);
           }
         }
         poiLayer.addTo(map);
 
-        // Fit map to show both routes
+        // Fit bounds
         const group = L.featureGroup([baselineLayer, smartLayer]);
         map.fitBounds(group.getBounds().pad(0.1));
 
-        // Show results
+        // Results panel
         const baseDist = data.baseline.distance_m;
         const smartDist = data.smart_route.distance_m;
         const delta = smartDist - baseDist;
@@ -319,32 +371,22 @@
         document.getElementById('rBase').textContent = `${baseDist.toFixed(0)}m`;
         document.getElementById('rSmart').textContent = `${smartDist.toFixed(0)}m`;
         document.getElementById('rDelta').textContent = data.rerouted
-          ? `+${delta.toFixed(0)}m (${pct}%) — rerouted`
-          : `Same route (shortest is already optimal)`;
+          ? `+${delta.toFixed(0)}m (${pct}%) \u2014 rerouted`
+          : 'Same route (shortest is already optimal)';
         document.getElementById('rDelta').style.color = data.rerouted ? '#ff9a3c' : '#22c55e';
 
-        const p = data.penalties;
-        document.getElementById('rPenalties').textContent =
-          `Edu: ${p.Education} | Res: ${p.Residential} | Mkt: ${p.Market}`;
+        const w = data.weather || {};
+        const wIcon = WEATHER_ICONS[w.weather_main] || '';
+        const wVn = WEATHER_VN[w.weather_main] || w.weather_main || '';
+        document.getElementById('rWeather').textContent =
+          `${wIcon} ${wVn} (avg x${(w.traffic_multiplier || 1).toFixed(1)})`;
 
-        const avoidWrap = document.getElementById('rAvoidWrap');
-        if (data.avoid_roads && data.avoid_roads.length > 0) {
-          document.getElementById('rAvoid').textContent = data.avoid_roads.join(', ');
-          avoidWrap.style.display = 'block';
-        } else {
-          avoidWrap.style.display = 'none';
+        if (w.weather_main) {
+          updateWeatherUI(w.weather_main, w.weather_desc || '',
+            w.traffic_multiplier || 1.0, w.last_update);
         }
 
         results.style.display = 'block';
-
-        // Update status dashboard from route response
-        if (data.context_log) {
-          document.getElementById('statusContext').textContent = data.context_log;
-        }
-        if (data.last_updated) {
-          document.getElementById('statusTime').textContent = data.last_updated;
-        }
-
       } catch (e) {
         alert('Network error: ' + e.message);
       } finally {
